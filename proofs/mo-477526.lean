@@ -1,214 +1,168 @@
 import OMAStatements.S_mo_477526
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
+import Mathlib
 
 open MeasureTheory
 
-namespace OMA.S_mo_477526
+namespace OMA.P_mo_477526
 
-noncomputable section
+open OMA.S_mo_477526
 
-private theorem linear_deriv (a t : ℝ) : HasDerivAt (fun z => a * z) a t := by
-  simpa only [id_eq, mul_one] using (hasDerivAt_id t).const_mul a
+theorem aux0 (w C : ℝ) (hw : w ≠ 0) : C = C * (w * 1) / w := by
+  rw [mul_one, mul_div_assoc, div_self hw, mul_one]
 
-theorem sinLike_deriv (d t : ℝ) : HasDerivAt (sinLike d) (cosLike d t) t := by
-  by_cases hd : 0 < d
-  · have hh := (((Real.hasDerivAt_sinh (Real.sqrt d * t)).comp t
-      (linear_deriv (Real.sqrt d) t)).div_const (Real.sqrt d))
-    have hne : Real.sqrt d ≠ 0 := (Real.sqrt_pos.mpr hd).ne'
-    have hval : Real.cosh (Real.sqrt d * t) * Real.sqrt d / Real.sqrt d =
-        Real.cosh (Real.sqrt d * t) := mul_div_cancel_right₀ _ hne
-    simpa only [sinLike, cosLike, if_pos hd, hval, Function.comp_def] using hh
-  · by_cases hz : d = 0
-    · simpa only [sinLike, cosLike, if_neg hd, if_pos hz] using hasDerivAt_id t
-    · have hh := (((Real.hasDerivAt_sin (Real.sqrt (-d) * t)).comp t
-        (linear_deriv (Real.sqrt (-d)) t)).div_const (Real.sqrt (-d)))
-      have hne : Real.sqrt (-d) ≠ 0 := (Real.sqrt_pos.mpr (by linarith [lt_of_le_of_ne (le_of_not_gt hd) hz])).ne'
-      have hval : Real.cos (Real.sqrt (-d) * t) * Real.sqrt (-d) / Real.sqrt (-d) =
-          Real.cos (Real.sqrt (-d) * t) := mul_div_cancel_right₀ _ hne
-      simpa only [sinLike, cosLike, if_neg hd, if_neg hz, hval, Function.comp_def] using hh
+theorem aux1 (w S d : ℝ) (hw : w ≠ 0) (hd : w * w = d) : d * (S / w) = S * (w * 1) := by
+  subst hd; field_simp
 
-theorem cosLike_deriv (d t : ℝ) : HasDerivAt (cosLike d) (d * sinLike d t) t := by
-  by_cases hd : 0 < d
-  · have hh := (Real.hasDerivAt_cosh (Real.sqrt d * t)).comp t (linear_deriv (Real.sqrt d) t)
-    have hne : Real.sqrt d ≠ 0 := (Real.sqrt_pos.mpr hd).ne'
-    have hs : Real.sqrt d ^ 2 = d := Real.sq_sqrt hd.le
-    have hval : Real.sinh (Real.sqrt d * t) * Real.sqrt d =
-        d * (Real.sinh (Real.sqrt d * t) / Real.sqrt d) := by
-      calc
-        _ = (Real.sqrt d ^ 2) * (Real.sinh (Real.sqrt d * t) / Real.sqrt d) := by
-          field_simp [hne]
-        _ = _ := by rw [hs]
-    simpa only [sinLike, cosLike, if_pos hd, hval, Function.comp_def] using hh
-  · by_cases hz : d = 0
-    · subst d
-      simpa [sinLike, cosLike] using hasDerivAt_const t (1 : ℝ)
-    · have hh := (Real.hasDerivAt_cos (Real.sqrt (-d) * t)).comp t
-        (linear_deriv (Real.sqrt (-d)) t)
-      have hdneg : d < 0 := lt_of_le_of_ne (le_of_not_gt hd) hz
-      have hne : Real.sqrt (-d) ≠ 0 := (Real.sqrt_pos.mpr (neg_pos.mpr hdneg)).ne'
-      have hs : Real.sqrt (-d) ^ 2 = -d := Real.sq_sqrt (neg_nonneg.mpr hdneg.le)
-      have hval : -(Real.sin (Real.sqrt (-d) * t)) * Real.sqrt (-d) =
-          d * (Real.sin (Real.sqrt (-d) * t) / Real.sqrt (-d)) := by
-        calc
-          _ = -(Real.sqrt (-d) ^ 2) * (Real.sin (Real.sqrt (-d) * t) / Real.sqrt (-d)) := by
-            field_simp [hne]
-          _ = _ := by rw [hs, neg_neg]
-      simpa only [sinLike, cosLike, if_neg hd, if_neg hz, hval, Function.comp_def] using hh
+theorem aux2 (w S d : ℝ) (hw : w ≠ 0) (hd : w * w = -d) : d * (S / w) = -S * (w * 1) := by
+  have e : d = -(w * w) := by linarith
+  subst e; field_simp
 
-@[simp] theorem sinLike_zero (d : ℝ) : sinLike d 0 = 0 := by
-  unfold sinLike
-  split
-  · simp
-  · split <;> simp
+theorem sc (d : ℝ) :
+    (∀ t, HasDerivAt (sinLike d) (cosLike d t) t) ∧
+    (∀ t, HasDerivAt (cosLike d) (d * sinLike d t) t) ∧
+    sinLike d 0 = 0 ∧ cosLike d 0 = 1 := by
+  unfold sinLike cosLike
+  rcases lt_trichotomy 0 d with h | h | h
+  · have hs : Real.sqrt d ≠ 0 := (Real.sqrt_pos.2 h).ne'
+    have hd : Real.sqrt d * Real.sqrt d = d := Real.mul_self_sqrt h.le
+    rw [if_pos h, if_pos h]
+    refine ⟨fun t => ?_, fun t => ?_, by simp, by simp⟩
+    · exact ((((hasDerivAt_id' t).const_mul (Real.sqrt d)).sinh).div_const
+        (Real.sqrt d)).congr_deriv (aux0 _ _ hs).symm
+    · exact (((hasDerivAt_id' t).const_mul (Real.sqrt d)).cosh).congr_deriv
+        (aux1 _ _ _ hs hd).symm
+  · subst h
+    rw [if_neg (lt_irrefl 0), if_pos rfl, if_neg (lt_irrefl 0), if_pos rfl]
+    refine ⟨fun t => hasDerivAt_id t, fun t => ?_, rfl, rfl⟩
+    simpa using hasDerivAt_const t (1 : ℝ)
+  · have hn : ¬ (0 < d) := not_lt.2 h.le
+    have hs : Real.sqrt (-d) ≠ 0 := (Real.sqrt_pos.2 (neg_pos.2 h)).ne'
+    have hd : Real.sqrt (-d) * Real.sqrt (-d) = -d := Real.mul_self_sqrt (neg_pos.2 h).le
+    rw [if_neg hn, if_neg h.ne, if_neg hn, if_neg h.ne]
+    refine ⟨fun t => ?_, fun t => ?_, by simp, by simp⟩
+    · exact ((((hasDerivAt_id' t).const_mul (Real.sqrt (-d))).sin).div_const
+        (Real.sqrt (-d))).congr_deriv (aux0 _ _ hs).symm
+    · exact (((hasDerivAt_id' t).const_mul (Real.sqrt (-d))).cos).congr_deriv
+        (aux2 _ _ _ hs hd).symm
 
-@[simp] theorem cosLike_zero (d : ℝ) : cosLike d 0 = 1 := by
-  unfold cosLike
-  split
-  · simp
-  · split <;> simp
+theorem damp (q t : ℝ) : HasDerivAt (damping q) ((-q / 2) * damping q t) t := by
+  unfold damping
+  exact (((hasDerivAt_id' t).const_mul (-q / 2)).exp).congr_deriv (by ring)
 
-theorem damping_deriv (q t : ℝ) : HasDerivAt (damping q) ((-q / 2) * damping q t) t := by
-  have h := (Real.hasDerivAt_exp ((-q / 2) * t)).comp t (linear_deriv (-q / 2) t)
-  exact h.congr_deriv (by unfold damping; ring)
-
-theorem impulse_deriv (β q t : ℝ) : HasDerivAt (impulse β q) (impulseSlope β q t) t := by
-  have h := (damping_deriv q t).mul (sinLike_deriv (discriminant β q) t)
+theorem imp (β q t : ℝ) : HasDerivAt (impulse β q) (impulseSlope β q t) t := by
+  have h : HasDerivAt (impulse β q) _ t := (damp q t).mul ((sc (discriminant β q)).1 t)
   exact h.congr_deriv (by unfold impulseSlope; ring)
 
-theorem impulseSlope_deriv (β q t : ℝ) :
+theorem slope (β q t : ℝ) :
     HasDerivAt (impulseSlope β q) (-q * impulseSlope β q t - β * impulse β q t) t := by
-  have h := (damping_deriv q t).mul ((cosLike_deriv (discriminant β q) t).sub
-    ((sinLike_deriv (discriminant β q) t).const_mul (q / 2)))
-  exact h.congr_deriv (by simp only [impulseSlope, impulse, discriminant, Pi.sub_apply]; ring)
+  have h : HasDerivAt (impulseSlope β q) _ t := (damp q t).mul
+    (((sc (discriminant β q)).2.1 t).sub (((sc (discriminant β q)).1 t).const_mul (q / 2)))
+  exact h.congr_deriv (by unfold impulseSlope impulse discriminant; ring)
 
-private theorem primitive_deriv {f : ℝ → ℝ} (h : Continuous f) (t : ℝ) :
-    HasDerivAt (fun u => ∫ s in (0 : ℝ)..u, f s) (f t) t :=
-  intervalIntegral.integral_hasDerivAt_right (h.intervalIntegrable 0 t)
-    h.stronglyMeasurable.stronglyMeasurableAtFilter h.continuousAt
+theorem impCont (β q : ℝ) : Continuous (impulse β q) :=
+  continuous_iff_continuousAt.2 fun t => (imp β q t).continuousAt
 
-theorem impulseIntegral_deriv (β q t : ℝ) :
-    HasDerivAt (impulseIntegral β q) (impulse β q t) t :=
-  primitive_deriv (continuous_iff_continuousAt.mpr fun s => (impulse_deriv β q s).continuousAt) t
+theorem intD (β q t : ℝ) : HasDerivAt (impulseIntegral β q) (impulse β q t) t := by
+  unfold impulseIntegral
+  exact intervalIntegral.integral_hasDerivAt_right ((impCont β q).intervalIntegrable _ _)
+    ((impCont β q).stronglyMeasurableAtFilter _ _) (impCont β q).continuousAt
 
-theorem impulse_balance (β q t : ℝ) :
+theorem key (β q t : ℝ) :
     impulseSlope β q t + q * impulse β q t + β * impulseIntegral β q t = 1 := by
-  let f := fun s => impulseSlope β q s + q * impulse β q s + β * impulseIntegral β q s
-  have hder (s : ℝ) : HasDerivAt f 0 s := by
-    have h := ((impulseSlope_deriv β q s).add ((impulse_deriv β q s).const_mul q)).add
-      ((impulseIntegral_deriv β q s).const_mul β)
-    exact h.congr_deriv (by ring)
-  have hc := is_const_of_deriv_eq_zero (fun s => (hder s).differentiableAt) (fun s => (hder s).deriv) t 0
-  simpa [f, impulseSlope, impulse, impulseIntegral, damping] using hc
+  have hd : ∀ s, HasDerivAt
+      (fun s => impulseSlope β q s + q * impulse β q s + β * impulseIntegral β q s) 0 s := by
+    intro s
+    exact (((slope β q s).add ((imp β q s).const_mul q)).add
+      ((intD β q s).const_mul β)).congr_deriv (by ring)
+  have hc := is_const_of_deriv_eq_zero (fun s => (hd s).differentiableAt)
+    (fun s => (hd s).deriv) t 0
+  rw [hc]
+  have s0 := (sc (discriminant β q)).2.2
+  simp [impulseSlope, impulse, impulseIntegral, damping, s0.1, s0.2]
 
-theorem rateLoading_deriv (β q t : ℝ) :
-    HasDerivAt (rateLoading β q) (riskLoading β q t - 1) t := by
-  have h := (impulse_deriv β q t).neg.sub ((impulseIntegral_deriv β q t).const_mul q)
-  exact h.congr_deriv (by unfold riskLoading; linarith [impulse_balance β q t])
+theorem rateD (β q t : ℝ) : HasDerivAt (rateLoading β q) (riskLoading β q t - 1) t := by
+  have h : HasDerivAt (rateLoading β q) _ t := ((imp β q t).neg).sub ((intD β q t).const_mul q)
+  exact h.congr_deriv (by unfold riskLoading; linear_combination -key β q t)
 
-theorem riskLoading_deriv (β q t : ℝ) :
+theorem riskD (β q t : ℝ) :
     HasDerivAt (riskLoading β q) (-β * rateLoading β q t - q * riskLoading β q t) t := by
-  have h := (impulseIntegral_deriv β q t).const_mul β
+  have h : HasDerivAt (riskLoading β q) _ t := (intD β q t).const_mul β
   exact h.congr_deriv (by unfold rateLoading riskLoading; ring)
 
-theorem levelSlope_continuous (α β q ρ : ℝ) : Continuous (levelSlope α β q ρ) := by
-  have hx : Continuous (rateLoading β q) :=
-    continuous_iff_continuousAt.mpr fun s => (rateLoading_deriv β q s).continuousAt
-  have hy : Continuous (riskLoading β q) :=
-    continuous_iff_continuousAt.mpr fun s => (riskLoading_deriv β q s).continuousAt
+theorem rateCont (β q : ℝ) : Continuous (rateLoading β q) :=
+  continuous_iff_continuousAt.2 fun t => (rateD β q t).continuousAt
+
+theorem riskCont (β q : ℝ) : Continuous (riskLoading β q) :=
+  continuous_iff_continuousAt.2 fun t => (riskD β q t).continuousAt
+
+theorem lsCont (α β q ρ : ℝ) : Continuous (levelSlope α β q ρ) := by
   unfold levelSlope
+  have a := rateCont β q
+  have b := riskCont β q
   fun_prop
 
-theorem level_deriv (α β q ρ τ : ℝ) : HasDerivAt (level α β q ρ) (levelSlope α β q ρ τ) τ := by
-  have h := levelSlope_continuous α β q ρ
-  exact intervalIntegral.integral_hasDerivAt_right (h.intervalIntegrable 0 τ)
-    h.stronglyMeasurable.stronglyMeasurableAtFilter h.continuousAt
+theorem levelD (α β q ρ t : ℝ) : HasDerivAt (level α β q ρ) (levelSlope α β q ρ t) t := by
+  unfold level
+  exact intervalIntegral.integral_hasDerivAt_right ((lsCont α β q ρ).intervalIntegrable _ _)
+    ((lsCont α β q ρ).stronglyMeasurableAtFilter _ _) (lsCont α β q ρ).continuousAt
 
-theorem price_x (α β q ρ T x y t : ℝ) : HasDerivAt (fun a => price α β q ρ T a y t)
+theorem zero (β q : ℝ) : rateLoading β q 0 = 0 ∧ riskLoading β q 0 = 0 := by
+  have s0 := (sc (discriminant β q)).2.2
+  simp [rateLoading, riskLoading, impulse, impulseIntegral, s0.1]
+
+theorem dx (α β q ρ T y t x : ℝ) : HasDerivAt (fun a => price α β q ρ T a y t)
     (rateLoading β q (T - t) * price α β q ρ T x y t) x := by
-  let τ := T - t
-  have hLog : HasDerivAt (fun a => level α β q ρ τ + a * rateLoading β q τ + y * riskLoading β q τ)
-      (rateLoading β q τ) x := by
-    have h := ((hasDerivAt_const x (level α β q ρ τ)).add
-      ((hasDerivAt_id x).mul_const (rateLoading β q τ))).add
-      (hasDerivAt_const x (y * riskLoading β q τ))
-    exact h.congr_deriv (by ring)
-  have h := (Real.hasDerivAt_exp _).comp x hLog
-  simpa only [price, τ, Function.comp_def, mul_comm] using h
+  unfold price
+  exact (((((hasDerivAt_id' x).mul_const (rateLoading β q (T - t))).const_add
+    (level α β q ρ (T - t))).add_const (y * riskLoading β q (T - t))).exp).congr_deriv (by ring)
 
-theorem price_y (α β q ρ T x y t : ℝ) : HasDerivAt (fun a => price α β q ρ T x a t)
+theorem dy (α β q ρ T x t y : ℝ) : HasDerivAt (fun a => price α β q ρ T x a t)
     (riskLoading β q (T - t) * price α β q ρ T x y t) y := by
-  let τ := T - t
-  have hLog : HasDerivAt (fun a => level α β q ρ τ + x * rateLoading β q τ + a * riskLoading β q τ)
-      (riskLoading β q τ) y := by
-    have h := (hasDerivAt_const y (level α β q ρ τ + x * rateLoading β q τ)).add
-      ((hasDerivAt_id y).mul_const (riskLoading β q τ))
-    exact h.congr_deriv (by ring)
-  have h := (Real.hasDerivAt_exp _).comp y hLog
-  simpa only [price, τ, Function.comp_def, mul_comm] using h
+  unfold price
+  exact ((((hasDerivAt_id' y).mul_const (riskLoading β q (T - t))).const_add
+    (level α β q ρ (T - t) + x * rateLoading β q (T - t))).exp).congr_deriv (by ring)
 
-theorem price_time (α β q ρ T x y t : ℝ) : HasDerivAt (fun s => price α β q ρ T x y s)
+theorem dt (α β q ρ T x y t : ℝ) : HasDerivAt (fun s => price α β q ρ T x y s)
     (-(levelSlope α β q ρ (T - t) + x * (riskLoading β q (T - t) - 1) +
-        y * (-β * rateLoading β q (T - t) - q * riskLoading β q (T - t))) *
+      y * (-β * rateLoading β q (T - t) - q * riskLoading β q (T - t))) *
       price α β q ρ T x y t) t := by
-  let τ := T - t
-  have hLog : HasDerivAt (fun s => level α β q ρ s + x * rateLoading β q s + y * riskLoading β q s)
-      (levelSlope α β q ρ τ + x * (riskLoading β q τ - 1) +
-        y * (-β * rateLoading β q τ - q * riskLoading β q τ)) τ :=
-    ((level_deriv α β q ρ τ).add ((rateLoading_deriv β q τ).const_mul x)).add
-      ((riskLoading_deriv β q τ).const_mul y)
-  have hτ : HasDerivAt (fun s => T - s) (-1) t := by
-    exact ((hasDerivAt_const t T).sub (hasDerivAt_id t)).congr_deriv (by ring)
-  have h := (Real.hasDerivAt_exp _).comp t (hLog.comp t hτ)
-  exact h.congr_deriv (by dsimp [price, τ]; ring)
+  unfold price
+  have hT : HasDerivAt (fun s : ℝ => T - s) (-1) t := by
+    simpa using (hasDerivAt_id' t).const_sub T
+  have h1 : HasDerivAt (fun s => level α β q ρ (T - s)) (levelSlope α β q ρ (T - t) * -1) t :=
+    (levelD α β q ρ (T - t)).comp t hT
+  have h2 : HasDerivAt (fun s => rateLoading β q (T - s)) ((riskLoading β q (T - t) - 1) * -1) t :=
+    (rateD β q (T - t)).comp t hT
+  have h3 : HasDerivAt (fun s => riskLoading β q (T - s))
+      ((-β * rateLoading β q (T - t) - q * riskLoading β q (T - t)) * -1) t :=
+    (riskD β q (T - t)).comp t hT
+  have h : HasDerivAt (fun s => Real.exp (level α β q ρ (T - s) + x * rateLoading β q (T - s) +
+      y * riskLoading β q (T - s))) _ t := ((h1.add (h2.const_mul x)).add (h3.const_mul y)).exp
+  exact h.congr_deriv (by simp only [Pi.add_apply]; ring)
 
-theorem price_xx (α β q ρ T x y t : ℝ) :
-    deriv (fun a => deriv (fun b => price α β q ρ T b y t) a) x =
-      (rateLoading β q (T - t)) ^ 2 * price α β q ρ T x y t := by
-  have hFun : (fun a => deriv (fun b => price α β q ρ T b y t) a) =
-      (fun a => rateLoading β q (T - t) * price α β q ρ T a y t) := by
-    funext a
-    exact (price_x α β q ρ T a y t).deriv
-  rw [hFun, ((price_x α β q ρ T x y t).const_mul (rateLoading β q (T - t))).deriv]
-  ring
+end OMA.P_mo_477526
 
-theorem price_xy (α β q ρ T x y t : ℝ) :
-    deriv (fun a => deriv (fun b => price α β q ρ T a b t) y) x =
-      rateLoading β q (T - t) * riskLoading β q (T - t) * price α β q ρ T x y t := by
-  have hFun : (fun a => deriv (fun b => price α β q ρ T a b t) y) =
-      (fun a => riskLoading β q (T - t) * price α β q ρ T a y t) := by
-    funext a
-    exact (price_y α β q ρ T a y t).deriv
-  rw [hFun, ((price_x α β q ρ T x y t).const_mul (riskLoading β q (T - t))).deriv]
-  ring
-
-theorem price_yy (α β q ρ T x y t : ℝ) :
-    deriv (fun a => deriv (fun b => price α β q ρ T x b t) a) y =
-      (riskLoading β q (T - t)) ^ 2 * price α β q ρ T x y t := by
-  have hFun : (fun a => deriv (fun b => price α β q ρ T x b t) a) =
-      (fun a => riskLoading β q (T - t) * price α β q ρ T x a t) := by
-    funext a
-    exact (price_y α β q ρ T x a t).deriv
-  rw [hFun, ((price_y α β q ρ T x y t).const_mul (riskLoading β q (T - t))).deriv]
-  ring
-
-theorem terminal_price (α β q ρ T x y : ℝ) : price α β q ρ T x y T = 1 := by
-  simp [price, level, rateLoading, riskLoading, impulse, impulseIntegral]
-
-theorem price_solves_pde (α β q ρ T x y t : ℝ) :
-    pdeResidual α β q ρ (price α β q ρ T) x y t = 0 := by
-  unfold pdeResidual
-  rw [(price_time α β q ρ T x y t).deriv, price_xx, price_xy, price_yy,
-    (price_x α β q ρ T x y t).deriv, (price_y α β q ρ T x y t).deriv]
-  unfold levelSlope
-  ring
-
-end
-
-end OMA.S_mo_477526
-
-open OMA.S_mo_477526 in
+open OMA.S_mo_477526 OMA.P_mo_477526 in
 theorem OMA.solution : type_of% @OMA.S_mo_477526.main := by
   intro α β q ρ T
-  exact ⟨terminal_price α β q ρ T, fun x y t => Real.exp_pos _, price_solves_pde α β q ρ T⟩
+  refine ⟨fun x y => ?_, fun x y t => Real.exp_pos _, fun x y t => ?_⟩
+  · have z := zero β q
+    simp [price, level, z.1, z.2]
+  · unfold pdeResidual
+    have e1 : (fun b => deriv (fun a => price α β q ρ T a y t) b) =
+        fun b => rateLoading β q (T - t) * price α β q ρ T b y t :=
+      funext fun b => (dx α β q ρ T y t b).deriv
+    have e2 : (fun a => deriv (fun b => price α β q ρ T a b t) y) =
+        fun a => riskLoading β q (T - t) * price α β q ρ T a y t :=
+      funext fun a => (dy α β q ρ T a t y).deriv
+    have e3 : (fun b => deriv (fun a => price α β q ρ T x a t) b) =
+        fun b => riskLoading β q (T - t) * price α β q ρ T x b t :=
+      funext fun b => (dy α β q ρ T x t b).deriv
+    rw [(dt α β q ρ T x y t).deriv]
+    rw [show (fun a => deriv (fun b => price α β q ρ T b y t) a) = _ from e1, e2,
+      show (fun a => deriv (fun b => price α β q ρ T x b t) a) = _ from e3]
+    rw [((dx α β q ρ T y t x).const_mul _).deriv, ((dx α β q ρ T y t x).const_mul _).deriv,
+      ((dy α β q ρ T x t y).const_mul _).deriv, (dx α β q ρ T y t x).deriv,
+      (dy α β q ρ T x t y).deriv]
+    unfold levelSlope
+    ring
